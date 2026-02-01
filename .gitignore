@@ -1,0 +1,12 @@
+# Configuration files with sensitive data
+config.conf
+
+# Temporary files
+*.tmp
+*.log
+*.swp
+*~
+
+# OS specific
+.DS_Store
+Thumbs.db
