@@ -12,7 +12,7 @@
 - ✅ **Docker Compose安装**: 自动安装最新版独立Docker Compose
 - ✅ **Fail2ban安装**: 安装并配置Fail2ban安全防护（监控SSH和OpenResty）
 - ✅ **1Panel安装**: 安装1Panel服务器管理面板
-- ✅ **OpenResty自动安装**: 通过1Panel API自动安装OpenResty Web服务器
+- ✅ **OpenResty安装提示**: 提示通过1Panel Web界面安装OpenResty
 - ✅ **IPv4优先**: 配置系统优先使用IPv4地址进行连接
 - ✅ **BBR3网络优化**: 启用BBR3拥塞控制算法，提升网络性能
 - ✅ **防火墙配置**: 自动配置UFW防火墙规则
@@ -77,7 +77,7 @@ sudo ./vps_init.sh
 6. **安装Docker** - 安装Docker并配置腾讯云镜像加速
 7. **安装Fail2ban** - 安装并配置SSH安全防护
 8. **安装1Panel** - 安装服务器管理面板
-9. **安装OpenResty** - 通过1Panel自动安装OpenResty（可选）
+9. **OpenResty安装提示** - 提示通过1Panel Web界面安装OpenResty
 10. **配置防火墙** - 设置UFW防火墙规则
 11. **配置IPv4优先** - 设置系统优先使用IPv4地址
 12. **系统优化** - 优化内核参数和系统配置
@@ -103,36 +103,20 @@ sudo 1pctl entrance
 
 ### OpenResty Web服务器
 
-脚本会使用1Panel CLI命令自动安装OpenResty，安装完成后可以通过浏览器访问：
+脚本会提示通过1Panel Web界面安装OpenResty，安装完成后可以通过浏览器访问：
 
 ```
 http://你的服务器IP
 ```
 
-**安装方法**: 使用 `1pctl app install openresty` 命令
+**安装步骤：**
 
-**注意**: OpenResty安装可能需要2-5分钟，请耐心等待。安装完成后Fail2ban会自动配置监控OpenResty日志。
-
-如果自动安装失败，可以手动安装：
-
-**方法一：使用1Panel CLI**
-```bash
-# 查看可用应用
-sudo 1pctl app search openresty
-
-# 安装OpenResty
-sudo 1pctl app install openresty
-
-# 查看安装状态
-sudo 1pctl app list
-sudo 1pctl app status openresty
-```
-
-**方法二：通过1Panel Web界面**
 1. 登录1Panel管理面板
 2. 进入「应用商店」
-3. 搜索并安装「OpenResty」
+3. 搜索「OpenResty」并安装
 4. 安装完成后运行：`bash fail2ban-update-openresty.sh`
+
+**注意**: 1Panel CLI (`1pctl`) 不支持应用安装，只能通过Web界面操作。
 
 ## 🌐 访问服务
 
@@ -227,16 +211,16 @@ sudo 1pctl port
 # 查看安全入口
 sudo 1pctl entrance
 
-# 修改密码
-sudo 1pctl update password
+# 重置用户信息
+sudo 1pctl reset-user
 
-# 应用管理 (CLI)
-sudo 1pctl app list              # 列出已安装应用
-sudo 1pctl app search <name>     # 搜索应用
-sudo 1pctl app install <name>    # 安装应用
-sudo 1pctl app status <name>     # 查看应用状态
-sudo 1pctl app uninstall <name>  # 卸载应用
+# 修改密码（Web界面）
+sudo 1pctl update password
 ```
+
+**注意**: 1Panel CLI 不支持应用管理，请通过Web界面操作：
+- 应用安装：登录1Panel → 应用商店
+- 应用管理：登录1Panel → 已安装
 
 ### Fail2ban相关
 
@@ -404,14 +388,19 @@ sudo bash fail2ban-update-openresty.sh
 ---
 
 **最后更新**: 2025-02-01
-**版本**: 2.4.0
+**版本**: 2.5.0
 
 ## 更新日志
 
+### v2.5.0 (2025-02-01)
+- 修正：1Panel CLI (`1pctl`) 不支持应用安装命令
+- 改为提示用户通过1Panel Web界面安装OpenResty
+- 提供独立安装选项
+- 更新文档，移除不存在的CLI命令
+
 ### v2.4.0 (2025-02-01)
-- 使用1Panel CLI (`1pctl`) 命令安装OpenResty
-- 替代API方式，更稳定可靠
-- 支持通过 `1pctl app install/search/list/status` 管理应用
+- 自动安装最新版独立 Docker Compose
+- 从 GitHub API 获取最新版本号
 
 ### v2.3.0 (2025-02-01)
 - 自动安装最新版独立 Docker Compose

@@ -4,7 +4,7 @@
 # VPS Debian 13 服务器初始化脚本
 # 功能：系统更新、腾讯源配置、Docker安装、1Panel安装、Fail2ban安装、BBR3网络优化
 # 作者： 
-# 日期：2025-02-01
+# 日期：2026-02-01
 ################################################################################
 
 set -e  # 遇到错误立即退出
@@ -577,10 +577,10 @@ install_1panel() {
 }
 
 ################################################################################
-# 通过1Panel安装OpenResty
+# 通过1Panel安装OpenResty（提示手动安装）
 ################################################################################
 install_openresty_via_1panel() {
-    log_step "通过1Panel安装OpenResty..."
+    log_step "OpenResty安装提示..."
 
     # 检查1Panel是否可用
     if ! command -v 1pctl &> /dev/null; then
@@ -593,7 +593,7 @@ install_openresty_via_1panel() {
     local max_wait=60
     local waited=0
     while [ $waited -lt $max_wait ]; do
-        if 1pctl version &>/dev/null; then
+        if 1pctl version &>/dev/null 2>&1; then
             break
         fi
         sleep 2
@@ -602,116 +602,52 @@ install_openresty_via_1panel() {
     done
     echo ""
 
+    # 获取1Panel访问信息
+    PANEL_PORT=$(1pctl port 2>/dev/null || echo "10086")
+    PANEL_ENTRANCE=$(1pctl entrance 2>/dev/null || echo "")
+    PANEL_URL="http://$(curl -s ifconfig.me):${PANEL_PORT}"
+    if [ -n "$PANEL_ENTRANCE" ]; then
+        PANEL_URL="${PANEL_URL}/${PANEL_ENTRANCE}"
+    fi
+
     # 检查OpenResty是否已安装
-    log_info "检查OpenResty安装状态..."
-    if 1pctl app list 2>/dev/null | grep -qi "openresty"; then
-        log_warn "OpenResty已在1Panel中安装，跳过安装步骤"
-        # 仍然需要配置Fail2ban
-        update_fail2ban_openresty
-        return 0
-    fi
-
-    # 检查目录是否存在
     if [ -d "/opt/1panel/apps/openresty/openresty" ]; then
-        log_warn "OpenResty目录已存在，跳过安装步骤"
+        log_info "检测到OpenResty已安装"
+        # 更新Fail2ban配置
         update_fail2ban_openresty
         return 0
     fi
 
-    log_info "使用1Panel CLI安装OpenResty..."
-
-    # 使用1pctl命令安装OpenResty
-    # 1Panel CLI应用安装命令格式
-    log_info "执行: 1pctl app install openresty..."
-
-    # 创建OpenResty安装配置文件
-    cat > /tmp/openresty_install.json <<EOF
-{
-  "appType": "openresty",
-  "name": "openresty",
-  "version": "latest",
-  "port": 80,
-  "advanced": false
-}
-EOF
-
-    # 尝试使用1pctl app install命令
-    if 1pctl app install openresty 2>/dev/null; then
-        log_info "OpenResty安装命令已执行"
-    else
-        log_warn "1pctl app install 命令执行失败，尝试使用应用商店..."
-
-        # 备用方案：通过应用商店安装
-        # 检查1Panel应用商店中的OpenResty
-        if 1pctl app search openresty 2>/dev/null | grep -qi "openresty"; then
-            log_info "在应用商店中找到OpenResty"
-
-            # 使用app install命令（1.10+版本支持）
-            if 1pctl app install --app openresty --name openresty 2>/dev/null; then
-                log_info "OpenResty安装任务已提交"
-            else
-                log_warn "CLI安装失败，尝试使用手动方式..."
-                install_openresty_manual
-                return $?
-            fi
-        else
-            log_warn "应用商店中未找到OpenResty，尝试使用手动方式..."
-            install_openresty_manual
-            return $?
-        fi
-    fi
-
-    # 等待安装完成（OpenResty安装可能需要2-5分钟）
-    log_info "等待OpenResty安装完成（可能需要2-5分钟）..."
-
-    local install_timeout=300
-    local install_waited=0
-    local installed=false
-
-    while [ $install_waited -lt $install_timeout ]; do
-        # 检查多种安装完成的标志
-        if [ -f "/opt/1panel/apps/openresty/openresty/nginx/logs/error.log" ] || \
-           [ -f "/opt/1panel/apps/openresty/openresty/conf/nginx.conf" ] || \
-           1pctl app list 2>/dev/null | grep -qi "openresty"; then
-            installed=true
-            log_info "OpenResty安装完成"
-            break
-        fi
-        sleep 5
-        install_waited=$((install_waited + 5))
-        echo -n "."
-    done
+    # 提示用户手动安装OpenResty
+    echo ""
+    echo "========================================"
+    echo "  OpenResty 安装提示"
+    echo "========================================"
+    echo ""
+    echo "1Panel CLI 不支持直接安装应用，请通过以下方式安装OpenResty："
+    echo ""
+    echo "方式一：通过1Panel Web界面安装（推荐）"
+    echo "  1. 访问: ${PANEL_URL}"
+    echo "  2. 登录用户名: ${USERNAME}"
+    echo "  3. 进入「应用商店」"
+    echo "  4. 搜索「OpenResty」并安装"
+    echo ""
+    echo "方式二：使用脚本自动安装OpenResty（独立安装）"
+    echo "  安装后运行: bash $(dirname "$0")/fail2ban-update-openresty.sh"
+    echo ""
+    echo "是否现在自动安装OpenResty（独立版）？(y/n)"
+    read -n 1 -r
+    echo ""
     echo ""
 
-    # 验证安装
-    if [ "$installed" = true ]; then
-        # 等待服务启动
-        sleep 10
-
-        # 检查OpenResty服务状态
-        if [ -f "/opt/1panel/apps/openresty/openresty/nginx/logs/error.log" ]; then
-            log_info "OpenResty日志文件已创建，安装成功"
-        fi
-
-        # 使用1pctl检查应用状态
-        if 1pctl app status openresty 2>/dev/null; then
-            log_info "1Panel中OpenResty状态: 运行中"
-        fi
-
-        # 更新Fail2ban配置
-        log_info "更新Fail2ban配置以监控OpenResty..."
-        update_fail2ban_openresty
-
-        log_info "OpenResty安装并配置完成"
-        return 0
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        install_openresty_manual
+        return $?
     else
-        log_warn "OpenResty安装验证超时，请稍后手动检查"
-        log_info "可以使用以下命令检查状态: 1pctl app list"
-        return 1
+        log_warn "跳过OpenResty安装"
+        log_info "安装完成后，请运行: bash $(dirname "$0")/fail2ban-update-openresty.sh"
+        return 0
     fi
-
-    # 清理临时文件
-    rm -f /tmp/openresty_install.json
 }
 
 ################################################################################
